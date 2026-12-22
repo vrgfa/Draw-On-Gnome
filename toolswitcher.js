@@ -1,16 +1,15 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * Switches the drawing tool with a held key and the mouse: moving the mouse while the key is held
- * opens a bar of tools, the tool nearest to the pointer is highlighted, and releasing the key
- * (or clicking) selects it. Escape closes the bar without a change.
+ * Switches the drawing tool with a held key and the mouse wheel: turning the wheel while the key is
+ * held opens a bar of tools and moves the highlight, and releasing the key (or clicking) selects
+ * the highlighted tool. Escape closes the bar without a change.
  */
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-const OPEN_DISTANCE = 30; // px, so that Ctrl+letter shortcuts don't open the bar
 const CELL_SIZE = 56;
 const ICON_SIZE = 28;
 const RELEASE_CHECK_INTERVAL = 40; // ms
@@ -43,8 +42,6 @@ export class ToolSwitcher {
             Tool.POLYLINE, Tool.TEXT, Tool.IMAGE, Tool.LASER, Tool.MOVE, Tool.RESIZE, Tool.MIRROR,
         ];
         this._mask = 0;
-        this._origin = null;
-        this._suppressed = false;
     }
 
     get isOpen() {
@@ -56,85 +53,59 @@ export class ToolSwitcher {
         this._mask = MASKS[name] ?? 0;
     }
 
-    // Ignore the mouse until the key is pressed again.
-    suppress() {
-        this._close();
-        this._suppressed = true;
+    _isHeld(event) {
+        return !!this._mask && (event.get_state() & ALL_MASKS) == this._mask;
+    }
+
+    // Returns whether the wheel step belongs to the switcher.
+    handleScroll(event) {
+        let direction = event.get_scroll_direction();
+        let step = direction == Clutter.ScrollDirection.DOWN ? 1 : direction == Clutter.ScrollDirection.UP ? -1 : 0;
+        if (!step || !this._isHeld(event))
+            return false;
+
+        if (!this.isOpen) {
+            let area = this._area;
+            // The keys have other meanings while drawing, transforming or writing.
+            if ((event.get_state() & BUTTON_MASKS) || area.motionHandler || area.currentElement || area.isWriting ||
+                area.grabbedElementLocked || area.laserKeyPressed || area.helper.visible)
+                return false;
+            this._open(...event.get_coords());
+        }
+        this._highlight((this._index + step + this._tools.length) % this._tools.length);
+        return true;
     }
 
     // Returns whether the motion belongs to the switcher.
     handleMotion(event) {
-        let state = event.get_state();
-        let held = this._mask && (state & ALL_MASKS) == this._mask;
-
-        if (this.isOpen) {
-            if (held)
-                this._highlightAt(event.get_coords()[0]);
-            else
-                this.commit();
-            return true;
-        }
-
-        if (!held) {
-            this._origin = null;
-            this._suppressed = false;
+        if (!this.isOpen)
             return false;
-        }
-
-        let area = this._area;
-        // The keys have other meanings while drawing, transforming or writing.
-        if ((state & BUTTON_MASKS) || area.motionHandler || area.currentElement || area.isWriting ||
-            area.grabbedElementLocked || area.laserKeyPressed || area.helper.visible)
-            this._suppressed = true;
-        if (this._suppressed)
-            return false;
-
-        let [x, y] = event.get_coords();
-        this._origin ??= [x, y];
-        if (Math.hypot(x - this._origin[0], y - this._origin[1]) < OPEN_DISTANCE)
-            return false;
-
-        this._open(x, y);
+        if (!this._isHeld(event))
+            this.commit();
         return true;
     }
 
     // Returns whether the key was used by the switcher.
     handleKeyPress(event) {
         let symbol = event.get_key_symbol();
-        if (this.isOpen && symbol == Clutter.KEY_Escape) {
-            this.suppress();
-            this._area.updatePointerCursor();
-            return true;
-        }
-        if (KEY_MASKS[symbol])
-            this._origin = null;
-        else
-            this.suppress();
-        return false;
+        if (!this.isOpen || KEY_MASKS[symbol])
+            return false;
+        this.cancel();
+        this._area.updatePointerCursor();
+        return symbol == Clutter.KEY_Escape;
     }
 
     handleKeyRelease(event) {
-        if (!(KEY_MASKS[event.get_key_symbol()] & this._mask))
-            return;
-        if (this.isOpen)
+        if (this.isOpen && (KEY_MASKS[event.get_key_symbol()] & this._mask))
             this.commit();
-        this._origin = null;
-        this._suppressed = false;
     }
 
     commit() {
         let tool = this._tools[this._index];
-        // Until the key is released, the mouse is for drawing again.
-        this.suppress();
+        this.cancel();
         if (tool != this._area.currentTool)
             this._area.selectTool(tool);
         this._area.updatePointerCursor();
-    }
-
-    cancel() {
-        this._close();
-        this._origin = null;
-        this._suppressed = false;
     }
 
     _open(stageX, stageY) {
@@ -167,7 +138,7 @@ export class ToolSwitcher {
         let barY = above > this._cell ? above : y + BAR_OFFSET * scale + this._cell;
         this._bar.set_position(this._barX, Math.round(barY));
         this._index = -1;
-        this._highlightAt(stageX);
+        this._highlight(current);
 
         // GNOME Shell doesn't always pass on the release of a modifier key (e.g. of the "locate
         // pointer" key, Ctrl), so look at the state of the keyboard as well.
@@ -181,12 +152,7 @@ export class ToolSwitcher {
         });
     }
 
-    _highlightAt(stageX) {
-        let [, x] = this._area.transform_stage_point(stageX, 0);
-        let index = Math.floor((x - this._barX) / this._cell);
-        index = Math.max(0, Math.min(index, this._tools.length - 1));
-        if (index == this._index)
-            return;
+    _highlight(index) {
         this._cells[this._index]?.remove_style_pseudo_class('selected');
         this._cells[index].add_style_pseudo_class('selected');
         this._index = index;
@@ -199,7 +165,8 @@ export class ToolSwitcher {
             Math.round(this._bar.y - height - 6));
     }
 
-    _close() {
+    // Close the bar without a change.
+    cancel() {
         if (this._releaseCheckId) {
             GLib.source_remove(this._releaseCheckId);
             this._releaseCheckId = null;
@@ -210,7 +177,7 @@ export class ToolSwitcher {
     }
 
     destroy() {
-        this._close();
+        this.cancel();
         this._area = null;
     }
 }

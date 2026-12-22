@@ -916,6 +916,8 @@ export const DrawingArea = GObject.registerClass({
     _onScroll(actor, event) {
         if (this.helper.visible)
             return Clutter.EVENT_PROPAGATE;
+        if (this.toolSwitcher.handleScroll(event))
+            return Clutter.EVENT_STOP;
         let direction = event.get_scroll_direction();
         if (direction == Clutter.ScrollDirection.UP)
             this.incrementLineWidth(1);

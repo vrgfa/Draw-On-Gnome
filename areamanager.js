@@ -247,9 +247,9 @@ export class AreaManager {
             'open-preferences': this.openPreferences.bind(this)
         };
         
-        // A shortcut that shares its modifier with the tool switcher must not open the switcher.
+        // A shortcut that shares its modifier with the tool switcher must not select a tool.
         let withoutSwitcher = callback => (...args) => {
-            this.activeArea?.toolSwitcher.suppress();
+            this.activeArea?.toolSwitcher.cancel();
             return callback(...args);
         };
         

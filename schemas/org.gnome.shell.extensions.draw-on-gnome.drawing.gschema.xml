@@ -61,8 +61,8 @@
         <choice value="shift-alt"/>
       </choices>
       <default>"ctrl"</default>
-      <summary>Switch tool with key + mouse move</summary>
-      <description>Hold the key, move the mouse to a tool and release the key to select it</description>
+      <summary>Switch tool with key + mouse wheel</summary>
+      <description>Hold the key, turn the mouse wheel to a tool and release the key to select it</description>
     </key>
     <key type="s" name="grid-color">
       <default>"rgb(190,190,190)"</default>
