@@ -106,6 +106,29 @@ export async function paintingTest(t) {
         `the wheel alone shows the line width (${shown?._label.text})`);
     await t.screenshot('line-width');
 
+    // every tool, picked in the tool bar with Ctrl and the wheel: the bar closes, the screen goes on being redrawn
+    const start = area.currentTool;
+    const bad = [];
+    for (let i = 0; i < switcher._tools.length; i++) {
+        const next = switcher._tools[(switcher._tools.indexOf(area.currentTool) + 1) % switcher._tools.length];
+        ctrl(Clutter.KeyState.PRESSED);
+        try {
+            await wheel(Clutter.ScrollDirection.DOWN);
+        } finally {
+            ctrl(Clutter.KeyState.RELEASED);
+        }
+        await t.until(() => !switcher.isOpen);
+        await t.move(640 + (i % 2) * 20, 500);
+        const wait = await longestFrameGap(t, 400);
+        const pointerShown = area.laserPointerActive || area.drawingCursor?._actor?.visible || global.backend.get_cursor_tracker().get_pointer_visible();
+        if (switcher.isOpen || area.currentTool !== next || wait >= 500 || !pointerShown)
+            bad.push(`tool ${next}: current ${area.currentTool}, gap ${wait} ms, pointer ${pointerShown}`);
+        if (area.currentTool === 9 && !area.laserPointerActive)
+            bad.push('the laser pointer is not on');
+    }
+    t.check(!bad.length && area.currentTool === start,
+        `every tool picked with Ctrl + wheel keeps the screen and a pointer alive (${bad.join('; ') || switcher._tools.length + ' tools'})`);
+
     // laser pointer with the mouse kept still: the screen has to go on being redrawn
     const toolBefore = area.currentTool;
     area.selectTool(9);
