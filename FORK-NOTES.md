@@ -1,7 +1,8 @@
 # Fork notes
 
 Fork of [daveprowse/Draw-On-Gnome](https://github.com/daveprowse/Draw-On-Gnome) (version 12, GNOME 50 and 51).
-The changes are on the branch `painting-cursors`; `main` follows upstream.
+The changes are on the branch `painting-cursors`; `main` follows upstream. The installed branch is `painting-cursors`:
+`~/.local/share/gnome-shell/extensions/draw-on-gnome@daveprowse.github.io` is a symlink to this folder.
 
 ## Changes
 
@@ -33,3 +34,13 @@ In the settings window, page "Drawing Page", group "Mouse" (schema `org.gnome.sh
 
 Smoke test in a headless GNOME Shell 50.1 with simulated mouse and keyboard. Not tested on GNOME 51, with several
 monitors, with fractional scaling, or with a pen tablet.
+
+Run the smoke test with `tests/run.sh` (needs a nested-shell test runner, path in `NESTED_TEST`). It checks that the
+painting cursor is shown, that Ctrl + mouse move opens the tool bar and selects a tool, and that drawing mode ends
+cleanly.
+
+## Development
+
+After a change, load the code with `swap-code.sh draw-on-gnome@daveprowse.github.io`. The shared development loader
+isn't used: it runs the code from a folder whose path doesn't contain `/gnome-shell/extensions/`, and there the
+shell's `gettext()` and `pgettext()`, which this extension imports, throw "can only be called from extensions".
