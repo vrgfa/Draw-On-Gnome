@@ -5,6 +5,22 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const UUID = 'draw-on-gnome@daveprowse.github.io';
 
+// Longest time in ms that a requested redraw of the stage has to wait, measured for `duration` ms.
+async function longestFrameGap(t, duration) {
+    const end = Date.now() + duration;
+    let longest = 0;
+    while (Date.now() < end) {
+        const start = Date.now();
+        let id;
+        const painted = new Promise(resolve => (id = global.stage.connect('after-paint', resolve)));
+        global.stage.queue_redraw();
+        await Promise.race([painted, t.wait(3000)]);
+        global.stage.disconnect(id);
+        longest = Math.max(longest, Date.now() - start);
+    }
+    return longest;
+}
+
 export async function paintingTest(t) {
     const manager = () => Main.extensionManager.lookup(UUID)?.stateObj?.areaManager;
     const ctrl = state => t._keyboard.notify_keyval(
@@ -89,6 +105,24 @@ export async function paintingTest(t) {
     t.check(shown && shown._label.text.includes(`${widthBefore + 1}`) && area.currentLineWidth === widthBefore + 1,
         `the wheel alone shows the line width (${shown?._label.text})`);
     await t.screenshot('line-width');
+
+    // laser pointer with the mouse kept still: the screen has to go on being redrawn
+    const toolBefore = area.currentTool;
+    area.selectTool(9);
+    await t.move(700, 520);
+    await t.move(720, 540);
+    t.check(await t.until(() => area.laserPointerActive), 'the laser pointer is on');
+    const gap = await longestFrameGap(t, 2000);
+    await t.screenshot('laser');
+    t.check(gap < 500, `the screen is still redrawn with the laser pointer on (longest gap ${gap} ms)`);
+    t.check(area.laserLayer.width < 200 && area.laserLayer.height < 200,
+        `the laser layer covers only the trail (${area.laserLayer.width}x${area.laserLayer.height})`);
+    area._onLaserMotion(null, {get_coords: () => [-50, 300]});
+    t.check(!area.laserPointerActive, 'the laser pointer turns off outside the monitor');
+    await t.move(740, 560);
+    t.check(await t.until(() => area.laserPointerActive), 'it comes back on the monitor');
+    area.selectTool(toolBefore);
+    t.check(!area.laserPointerActive, 'another tool turns the laser pointer off');
 
     // image tool without an image: nothing is inserted, and drawing mode can still be left
     const count = area.elements.length;

@@ -22,6 +22,9 @@ The changes are on the branch `painting-cursors`; `main` follows upstream. The i
 - Choosing another tool while the laser pointer is on turns the laser pointer off.
 - **Image tool without an image**: a click used to leave an unusable element behind, which could lock the desktop. It now
   only shows "No image found". Leaving drawing mode always releases the keyboard and the pointer, whatever fails.
+- **Laser pointer**: it repainted a layer as large as the monitor all the time, which stopped the screen from being redrawn
+  on large monitors. The layer now covers only the trail and is repainted when it changes. On other monitors the normal
+  pointer is shown.
 - `version` in `metadata.json` is 9012, so that an update from extensions.gnome.org doesn't replace the fork.
 
 ## Settings
@@ -42,8 +45,10 @@ monitors, with fractional scaling, or with a pen tablet.
 Run the smoke test with `tests/run.sh` (needs a nested-shell test runner, path in `NESTED_TEST`). It checks that the
 painting cursor is shown, that Ctrl + mouse wheel opens the tool bar and selects a tool, that pointing at a tool in the
 bar highlights it and a click selects it, that the wheel alone shows the line width on screen, that a
-click with the image tool and no image inserts nothing, and that the keyboard and the pointer are released when leaving
-drawing mode fails.
+click with the image tool and no image inserts nothing, that the screen is still redrawn
+with the laser pointer on, and that the keyboard and the pointer are released when leaving
+drawing mode fails. The laser pointer blocked the screen at 5120x2880 but not at the default test size of 1920x1200, where
+the test checks the size of the layer instead.
 
 ## Development
 

@@ -83,6 +83,8 @@ Object.defineProperty(Tool, 'getNameOf', { enumerable: false });
 
 
 
+const LASER_RADIUS = 14;
+
 // Drawing layers are the proper drawing area widgets (painted thanks to Cairo).
 const DrawingLayer = GObject.registerClass({
     GTypeName: `${UUID}-DrawingLayer`,
@@ -167,6 +169,7 @@ export const DrawingArea = GObject.registerClass({
         this.laserLayer.opacity = 0;
         this.laserLayer.reactive = false;  // ADD THIS LINE - allows clicks to pass through
         this.layerContainer.add_child(this.laserLayer);
+        this.laserLayer.clear_constraints(); // see _updateLaserLayer
         
         // Laser pointer state variables
         this.laserPointerActive = false;
@@ -174,7 +177,6 @@ export const DrawingArea = GObject.registerClass({
         this.laserPointerY = 0;
         this.laserTrailPoints = [];
         this.laserTrailMaxLength = 15;
-        this.laserAnimationTimeoutId = null;
         this.laserKeyPressed = false;
         
         // Laser pointer state variables
@@ -183,7 +185,6 @@ export const DrawingArea = GObject.registerClass({
         this.laserPointerY = 0;
         this.laserTrailPoints = [];
         this.laserTrailMaxLength = 15;
-        this.laserAnimationTimeoutId = null;
         this.laserKeyPressed = false;
         this.laserTrailTimeoutId = null;  // ADD THIS LINE
         // End laser pointer code
@@ -617,6 +618,8 @@ export const DrawingArea = GObject.registerClass({
         if (!this.laserPointerActive || this.laserTrailPoints.length === 0)
             return;
         
+        cr.translate(-this.laserLayer.x, -this.laserLayer.y);
+
         // Draw the laser trail with fading opacity
         for (let i = 0; i < this.laserTrailPoints.length; i++) {
             let point = this.laserTrailPoints[i];
@@ -629,7 +632,7 @@ export const DrawingArea = GObject.registerClass({
         }
         
         // Draw the main laser pointer
-        let mainRadius = 14;
+        let mainRadius = LASER_RADIUS;
         
         // Outer glow
         let gradient = new Cairo.RadialGradient(
@@ -1706,7 +1709,7 @@ export const DrawingArea = GObject.registerClass({
             mode: Clutter.AnimationMode.EASE_OUT_QUAD
         });
         
-        this._startLaserAnimation();
+        this._updateLaserLayer();
         this.setPointerCursor('NONE');
         
         if (!this._laserPointerShownOnce) {
@@ -1729,6 +1732,7 @@ export const DrawingArea = GObject.registerClass({
         if (this.laserTrailPoints.length > this.laserTrailMaxLength) {
             this.laserTrailPoints.shift();
         }
+        this._updateLaserLayer();
         
         // Clear any existing timeout
         if (this.laserTrailTimeoutId) {
@@ -1745,10 +1749,12 @@ export const DrawingArea = GObject.registerClass({
                     // Remove half the trail points for fade effect
                     let removeCount = Math.ceil(this.laserTrailPoints.length / 2);
                     this.laserTrailPoints.splice(0, removeCount);
+                    this._updateLaserLayer();
                     return GLib.SOURCE_CONTINUE; // Keep running to fade more
                 } else {
                     // Clear all trail points
                     this.laserTrailPoints = [[this.laserPointerX, this.laserPointerY]];
+                    this._updateLaserLayer();
                 }
             }
             this.laserTrailTimeoutId = null;
@@ -1761,7 +1767,6 @@ export const DrawingArea = GObject.registerClass({
             return;
         
         this.laserPointerActive = false;
-        this._stopLaserAnimation();
         
         // Clean up trail timeout - ADD THESE LINES
         if (this.laserTrailTimeoutId) {
@@ -1782,25 +1787,15 @@ export const DrawingArea = GObject.registerClass({
         this.updatePointerCursor();
     }
 
-    _startLaserAnimation() {
-        if (this.laserAnimationTimeoutId)
-            return;
-        
-        this.laserAnimationTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
-            if (this.laserPointerActive) {
-                this.laserLayer.queue_repaint();
-                return GLib.SOURCE_CONTINUE;
-            }
-            this.laserAnimationTimeoutId = null;
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
-    _stopLaserAnimation() {
-        if (this.laserAnimationTimeoutId) {
-            GLib.source_remove(this.laserAnimationTimeoutId);
-            this.laserAnimationTimeoutId = null;
-        }
+    // The layer covers only the trail. Painting the whole monitor again and again blocks the desktop.
+    _updateLaserLayer() {
+        let margin = LASER_RADIUS * 1.5 + 2;
+        let xs = this.laserTrailPoints.map(point => point[0]).concat(this.laserPointerX);
+        let ys = this.laserTrailPoints.map(point => point[1]).concat(this.laserPointerY);
+        let [x, y] = [Math.floor(Math.min(...xs) - margin), Math.floor(Math.min(...ys) - margin)];
+        this.laserLayer.set_position(x, y);
+        this.laserLayer.set_size(Math.ceil(Math.max(...xs) + margin) - x, Math.ceil(Math.max(...ys) + margin) - y);
+        this.laserLayer.queue_repaint();
     }
 
     // End Laser Control Methods
@@ -2172,6 +2167,8 @@ export const DrawingArea = GObject.registerClass({
                 }
                 return Clutter.EVENT_STOP;
             }
+            // On another monitor the mouse pointer would be invisible.
+            this.stopLaserPointer();
         }
         
         return Clutter.EVENT_PROPAGATE;
@@ -2184,10 +2181,6 @@ export const DrawingArea = GObject.registerClass({
         this._stopAll(true);
 
         // Clean up laser pointer
-        if (this.laserAnimationTimeoutId) {
-            GLib.source_remove(this.laserAnimationTimeoutId);
-            this.laserAnimationTimeoutId = null;
-        }
         if (this.laserTrailTimeoutId) {
             GLib.source_remove(this.laserTrailTimeoutId);
             this.laserTrailTimeoutId = null;
@@ -2253,10 +2246,6 @@ export const DrawingArea = GObject.registerClass({
         // Clean up laser pointer
         if (this.laserPointerActive) {
             this.stopLaserPointer();
-        }
-        if (this.laserAnimationTimeoutId) {
-            GLib.source_remove(this.laserAnimationTimeoutId);
-            this.laserAnimationTimeoutId = null;
         }
 
         this._stopAll(true);
