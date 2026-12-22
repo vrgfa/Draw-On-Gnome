@@ -16,7 +16,7 @@ The changes are on the branch `painting-cursors`; `main` follows upstream. The i
   `Clutter.Actor.set_cursor_type()`, which replaces the removed `display.set_cursor()`.
 - **Tool switching with a key and the mouse wheel** (`toolswitcher.js`): in drawing mode, hold the key (Ctrl by default) and
   turn the mouse wheel. A bar of tools opens and each step highlights the next tool; release the key, or click, to
-  select it. Escape closes the bar. It doesn't open while you draw, transform or write. Without the key, the wheel
+  select it. While the bar is open, pointing at a tool highlights it and clicking it selects it. Escape closes the bar. It doesn't open while you draw, transform or write. Without the key, the wheel
   changes the line width as before; the width is shown on screen unless `osd-disabled` is on.
 - **Live reload**: GObject type names are new on every load, so changed code can be loaded without logging out.
 - Choosing another tool while the laser pointer is on turns the laser pointer off.
@@ -38,8 +38,9 @@ Smoke test in a headless GNOME Shell 50.1 with simulated mouse and keyboard. Not
 monitors, with fractional scaling, or with a pen tablet.
 
 Run the smoke test with `tests/run.sh` (needs a nested-shell test runner, path in `NESTED_TEST`). It checks that the
-painting cursor is shown, that Ctrl + mouse wheel opens the tool bar and selects a tool, that the wheel alone shows
-the line width on screen, and that drawing mode ends cleanly.
+painting cursor is shown, that Ctrl + mouse wheel opens the tool bar and selects a tool, that pointing at a tool in the
+bar highlights it and a click selects it, that the wheel alone shows the line width on screen, and that drawing mode
+ends cleanly.
 
 ## Development
 

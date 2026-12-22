@@ -3,7 +3,8 @@
  *
  * Switches the drawing tool with a held key and the mouse wheel: turning the wheel while the key is
  * held opens a bar of tools and moves the highlight, and releasing the key (or clicking) selects
- * the highlighted tool. Escape closes the bar without a change.
+ * the highlighted tool. While the bar is open, pointing at a tool highlights it and clicking it
+ * selects it. Escape closes the bar without a change.
  */
 
 import Clutter from 'gi://Clutter';
@@ -80,9 +81,37 @@ export class ToolSwitcher {
     handleMotion(event) {
         if (!this.isOpen)
             return false;
-        if (!this._isHeld(event))
+        if (!this._isHeld(event)) {
             this.commit();
+            return true;
+        }
+        // Only when the pointer enters another tool, so that a shaking hand doesn't undo wheel steps.
+        let pointed = this._toolIndexAt(...event.get_coords());
+        if (pointed != this._pointed) {
+            this._pointed = pointed;
+            if (pointed >= 0)
+                this._highlight(pointed);
+        }
         return true;
+    }
+
+    // A click selects the tool under the pointer, or the highlighted one when it is outside the bar.
+    handleButtonPress(event) {
+        if (!this.isOpen)
+            return false;
+        let pointed = this._toolIndexAt(...event.get_coords());
+        if (pointed >= 0)
+            this._index = pointed;
+        this.commit();
+        return true;
+    }
+
+    _toolIndexAt(stageX, stageY) {
+        let [ok, x, y] = this._area.transform_stage_point(stageX, stageY);
+        if (!ok || y < this._bar.y || y >= this._bar.y + this._cell)
+            return -1;
+        let index = Math.floor((x - this._barX) / this._cell);
+        return index >= 0 && index < this._tools.length ? index : -1;
     }
 
     // Returns whether the key was used by the switcher.
@@ -138,6 +167,7 @@ export class ToolSwitcher {
         let barY = above > this._cell ? above : y + BAR_OFFSET * scale + this._cell;
         this._bar.set_position(this._barX, Math.round(barY));
         this._index = -1;
+        this._pointed = -1;
         this._highlight(current);
 
         // GNOME Shell doesn't always pass on the release of a modifier key (e.g. of the "locate

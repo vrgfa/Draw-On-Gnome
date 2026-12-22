@@ -770,11 +770,9 @@ export const DrawingArea = GObject.registerClass({
         let controlPressed = event.has_control_modifier();
         let shiftPressed = event.has_shift_modifier();
 
-        // A click while the tool switcher is open selects the highlighted tool.
-        if (this.toolSwitcher.isOpen) {
-            this.toolSwitcher.commit();
+        // A click while the tool switcher is open selects a tool.
+        if (this.toolSwitcher.handleButtonPress(event))
             return Clutter.EVENT_STOP;
-        }
 
         if (this.currentElement && this.currentElement.shape == Shape.TEXT && this.isWriting)
             // finish writing

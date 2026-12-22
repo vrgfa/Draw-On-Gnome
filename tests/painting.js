@@ -50,6 +50,33 @@ export async function paintingTest(t) {
     const expected = switcher._tools[switcher._tools.indexOf(before) + 2];
     t.check(area.currentTool === expected, `two steps on is selected (${before} -> ${area.currentTool})`);
     t.check(area.currentLineWidth === widthBefore, 'Ctrl + mouse wheel leaves the line width alone');
+
+    // pointing at a tool highlights it, clicking it selects it
+    const elements = area.elements.length;
+    ctrl(Clutter.KeyState.PRESSED);
+    try {
+        await wheel(Clutter.ScrollDirection.DOWN);
+        await t.until(() => switcher.isOpen);
+        const [first, second] = [switcher._tools.indexOf(expected) + 3, switcher._tools.indexOf(expected) + 4];
+        await t.hover(switcher._cells[first], 150);
+        t.check(switcher._index === first && switcher._cells[first].has_style_pseudo_class('selected'),
+            'pointing at a tool highlights it');
+        await wheel(Clutter.ScrollDirection.UP);
+        t.check(switcher._index === first - 1, 'the wheel goes on from the tool pointed at');
+        await t.hover(switcher._cells[second], 150);
+        t.check(switcher._index === second && switcher._cells.filter(c => c.has_style_pseudo_class('selected')).length === 1,
+            'only the tool under the pointer is highlighted');
+        await t.screenshot('tool-bar-hover');
+        const wanted = switcher._tools[second];
+        await t.click(switcher._cells[second]);
+        t.check(!switcher.isOpen && area.currentTool === wanted, `clicking a tool selects it (${area.currentTool})`);
+        await t.move(700, 500);
+        t.check(area.elements.length === elements && !area.currentElement && !switcher.isOpen,
+            'the click draws nothing');
+    } finally {
+        ctrl(Clutter.KeyState.RELEASED);
+    }
+
     await t.move(600, 450);
     t.check(await t.until(() => area.drawingCursor?._actor?.visible), 'the cursor is back');
     await t.screenshot('after-switch');
