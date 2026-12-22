@@ -25,6 +25,9 @@ export async function paintingTest(t) {
 
     await t.move(420, 420);
     t.check(await t.until(() => area.drawingCursor?._actor?.visible), 'painting cursor is shown');
+    const cursor = area.drawingCursor;
+    t.check(cursor._badge.visible && cursor._badge.gicon === area.getToolIcon(area.currentTool),
+        'the free drawing cursor is the cross with the tool\'s own icon');
     await t.screenshot('cursor');
 
     const switcher = area.toolSwitcher;

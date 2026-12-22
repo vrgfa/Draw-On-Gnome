@@ -17,8 +17,6 @@ const SVG_SIZE = 48;
 const INK_PLACEHOLDER = /#ff00fe/g;
 const PAINT_HOT_SPOT = [3, 45];
 const PRECISE_HOT_SPOT = [12, 12];
-// Tools that have a painting cursor of their own in "show the selected tool" mode.
-const TOOL_CURSORS = { [Shape.NONE]: 'pencil', [Shape.HIGHLIGHTER]: 'highlighter' };
 
 const decoder = new TextDecoder();
 
@@ -91,7 +89,7 @@ export class DrawingCursor {
         let tool = this._area.currentTool;
         // The highlighter tool always paints yellow.
         let ink = tool == Shape.HIGHLIGHTER ? '#ffff00' : this._area.currentColor?.to_string().slice(0, 7) ?? '#ffffff';
-        let name = this._style == 'tool' ? TOOL_CURSORS[tool] ?? 'precise' : this._style;
+        let name = this._style == 'tool' ? 'precise' : this._style;
         let scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         let lookKey = [name, name == 'precise' ? tool : '', ink, this._size, scale].join();
         if (lookKey == this._lookKey)

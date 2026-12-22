@@ -6,11 +6,12 @@ The changes are on the branch `painting-cursors`; `main` follows upstream. The i
 
 ## Changes
 
-- **Painting cursors** (`cursor.js`, `data/cursors/`): pencil, fountain pen, paintbrush, marker, highlighter or
-  crayon, with the tip in the current drawing colour. "Show the selected tool" (the default) shows a pencil for free
-  drawing, a highlighter for the highlighter tool, and a small cross with the tool's icon for the other tools.
+- **Painting cursors** (`cursor.js`, `data/cursors/`): "Show the selected tool" (the default) is a small cross
+  with the tool's own icon, for every tool. The others are a pencil, fountain pen, paintbrush, marker, highlighter or
+  crayon with the tip in the current drawing colour.
   GNOME 50 has no API for custom cursor images, so the cursor is an actor that follows the pointer while the system
   cursor is hidden.
+- **Pencil icon** (`data/icons/tool-none-symbolic.svg`): now from the Papirus set, like most of the other tool icons.
 - **System cursors work again on GNOME 50**: hand, cross, move and text cursors are set with
   `Clutter.Actor.set_cursor_type()`, which replaces the removed `display.set_cursor()`.
 - **Tool switching with a key and the mouse wheel** (`toolswitcher.js`): in drawing mode, hold the key (Ctrl by default) and

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- #ff00fe is replaced by the current drawing colour; the centre is at (12,12). -->
+<!-- The centre is at (12,12). -->
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
 <g fill="none" stroke-linecap="round"><path id="c" d="M12 2V8M12 16V22M2 12H8M16 12H22" stroke="#ffffff" stroke-width="4"/>
 <path d="M12 2V8M12 16V22M2 12H8M16 12H22" stroke="#1b1d21" stroke-width="1.800"/></g>
-<circle cx="12" cy="12" r="1.800" fill="#ff00fe" stroke="#ffffff" stroke-width=".8"/></svg>
+<circle cx="12" cy="12" r="1.800" fill="#1b1d21" stroke="#ffffff" stroke-width=".8"/></svg>
