@@ -20,6 +20,8 @@ The changes are on the branch `painting-cursors`; `main` follows upstream. The i
   changes the line width as before; the width is shown on screen unless `osd-disabled` is on.
 - **Live reload**: GObject type names are new on every load, so changed code can be loaded without logging out.
 - Choosing another tool while the laser pointer is on turns the laser pointer off.
+- **Image tool without an image**: a click used to leave an unusable element behind, which could lock the desktop. It now
+  only shows "No image found". Leaving drawing mode always releases the keyboard and the pointer, whatever fails.
 - `version` in `metadata.json` is 9012, so that an update from extensions.gnome.org doesn't replace the fork.
 
 ## Settings
@@ -39,8 +41,9 @@ monitors, with fractional scaling, or with a pen tablet.
 
 Run the smoke test with `tests/run.sh` (needs a nested-shell test runner, path in `NESTED_TEST`). It checks that the
 painting cursor is shown, that Ctrl + mouse wheel opens the tool bar and selects a tool, that pointing at a tool in the
-bar highlights it and a click selects it, that the wheel alone shows the line width on screen, and that drawing mode
-ends cleanly.
+bar highlights it and a click selects it, that the wheel alone shows the line width on screen, that a
+click with the image tool and no image inserts nothing, and that the keyboard and the pointer are released when leaving
+drawing mode fails.
 
 ## Development
 

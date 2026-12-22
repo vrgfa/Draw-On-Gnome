@@ -90,8 +90,36 @@ export async function paintingTest(t) {
         `the wheel alone shows the line width (${shown?._label.text})`);
     await t.screenshot('line-width');
 
-    manager().toggleDrawing();
+    // image tool without an image: nothing is inserted, and drawing mode can still be left
+    const count = area.elements.length;
+    const getNext = manager()._extension.FILES.IMAGES.getNext;
+    manager()._extension.FILES.IMAGES.getNext = () => null;
+    try {
+        area.selectTool(7);
+        area.currentImage = null;
+        await t.move(800, 600);
+        for (const state of [1, 0]) {
+            t._pointer.notify_button(GLib.get_monotonic_time(), 0x110, state);
+            await t.wait(150);
+        }
+        t.check(!area.currentElement && area.elements.length === count, 'a click with no image inserts nothing');
+    } finally {
+        manager()._extension.FILES.IMAGES.getNext = getNext;
+    }
+
+    // whatever fails while leaving, the keyboard and the pointer are released
+    area.leaveDrawingMode = function (...args) {
+        delete this.leaveDrawingMode;
+        this.leaveDrawingMode(...args);
+        throw new Error('expected by the test');
+    };
+    try {
+        manager().toggleDrawing();
+    } catch (e) {
+        // before the fix
+    }
     t.check(await t.until(() => !manager().activeArea), 'drawing mode ends');
+    t.check(Main.modalActorFocusStack.length === 0, 'the keyboard and the pointer are released');
 }
 
 export default async function (t) {

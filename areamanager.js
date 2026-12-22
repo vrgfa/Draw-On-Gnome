@@ -412,13 +412,25 @@ export class AreaManager {
             let erase = !this.persistentOverToggles;
 
             this.showOsd(null, this._extension.FILES.ICONS.LEAVE, _("Leaving drawing mode"));
-            this.activeArea.leaveDrawingMode(save, erase);
+            // Whatever fails here, the keyboard and the pointer have to be released. Otherwise the desktop is locked.
+            try {
+                this.activeArea.leaveDrawingMode(save, erase);
 
-            if (this.hiddenList)
-                this.togglePanelAndDockOpacity();
-            
-            if (this._findModal(this.grab) != -1)
-                this.toggleModal();
+                if (this.hiddenList)
+                    this.togglePanelAndDockOpacity();
+            } catch (e) {
+                console.error(e);
+            }
+
+            try {
+                if (this._findModal(this.grab) != -1)
+                    this.toggleModal();
+            } catch (e) {
+                console.error(e);
+                if (this._findModal(this.grab) != -1)
+                    Main.popModal(this.grab);
+                this.activeArea.reactive = false;
+            }
 
             this.toggleArea();
             this.activeArea = null;
@@ -427,7 +439,16 @@ export class AreaManager {
             let currentIndex = Main.layoutManager.monitors.indexOf(Main.layoutManager.currentMonitor);
             this.activeArea = this.areas[currentIndex];
             this.toggleArea();
-            if (!this.toggleModal()) {
+            let entered = false;
+            try {
+                entered = this.toggleModal();
+            } catch (e) {
+                console.error(e);
+                if (this._findModal(this.grab) != -1)
+                    Main.popModal(this.grab);
+                this.activeArea.reactive = false;
+            }
+            if (!entered) {
                 this.toggleArea();
                 this.activeArea = null;
                 return;

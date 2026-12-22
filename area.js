@@ -1089,6 +1089,12 @@ export const DrawingArea = GObject.registerClass({
         if (!success)
             return;
 
+        // There may be no image to insert.
+        if (this.currentTool == Shape.IMAGE && !this.currentImage) {
+            this.emit('show-osd', this._extension.FILES.ICONS.TOOL_IMAGE, _("No image found"), "", -1, false);
+            return;
+        }
+
         // Handle laser pointer tool
         if (this.currentTool == Shape.LASER) {
             if (!this.laserPointerActive) {
@@ -1299,16 +1305,22 @@ export const DrawingArea = GObject.registerClass({
                 return;
             }
 
-        // For images, use original size instead of drag size
-        if (this.currentElement && this.currentElement.shape == Shape.IMAGE && this.currentElement.points.length >= 1) {
-            let pixbuf = this.currentElement.image.getPixbuf(this.currentElement.colored ? this.currentElement.color.toJSON() : null);
-            let [startX, startY] = this.currentElement.points[0];
-            // Place image at click point with original dimensions
-            this.currentElement.points[1] = [startX + pixbuf.get_width(), startY + pixbuf.get_height()];
-            this.currentElement.preserveAspectRatio = true;
-        }
-
-            this.elements.push(this.currentElement);
+            // For images, use original size instead of drag size
+            let element = this.currentElement;
+            // An element that fails here must not stay the current one: every click and Escape would fail with it.
+            this.currentElement = null;
+            try {
+                if (element.shape == Shape.IMAGE) {
+                    let pixbuf = element.image.getPixbuf(element.colored ? element.color.toJSON() : null);
+                    let [startX, startY] = element.points[0];
+                    // Place image at click point with original dimensions
+                    element.points[1] = [startX + pixbuf.get_width(), startY + pixbuf.get_height()];
+                    element.preserveAspectRatio = true;
+                }
+                this.elements.push(element);
+            } catch (e) {
+                console.error(e);
+            }
         }
 
         this.currentElement = null;
