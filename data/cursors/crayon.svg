@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- #ff00fe is replaced by the current drawing colour; the tip is at (3,45). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+<g transform="translate(3 45) rotate(45)" stroke-linejoin="round" stroke-linecap="round">
+<g stroke="#ffffff" stroke-width="3.500">
+<path d="M-5.500 -12V-48H5.500V-12Z" fill="#ff00fe"/><path d="M0 0 -1.500 -1.500 -4 -12H4L1.500 -1.500Z" fill="#ff00fe"/>
+<path d="M-5.500 -16V-44H5.500V-16Z" fill="#ffffff" fill-opacity=".55"/><path d="M-5.500 -20H5.500M-5.500 -40H5.500" fill="none"/>
+</g>
+<g stroke="#1b1d21" stroke-width="1.200">
+<path d="M-5.500 -12V-48H5.500V-12Z" fill="#ff00fe"/><path d="M0 0 -1.500 -1.500 -4 -12H4L1.500 -1.500Z" fill="#ff00fe"/>
+<path d="M-5.500 -16V-44H5.500V-16Z" fill="#ffffff" fill-opacity=".55"/><path d="M-5.500 -20H5.500M-5.500 -40H5.500" fill="none"/>
+</g></g></svg>

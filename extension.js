@@ -29,9 +29,12 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { Files } from './files.js';
 import * as AreaManager from './areamanager.js';
+import { CURATED_UUID as UUID } from './utils.js';
 
 /* ── Quick Settings toggle tile ────────────────────────────── */
-const DrawingToggle = GObject.registerClass(
+const DrawingToggle = GObject.registerClass({
+    GTypeName: `${UUID}-DrawingToggle`,
+},
 class DrawingToggle extends QuickToggle {
     _init() {
         super._init({
@@ -43,7 +46,9 @@ class DrawingToggle extends QuickToggle {
 });
 
 /* ── Panel indicator + toggle container ─────────────────────── */
-const DrawingIndicator = GObject.registerClass(
+const DrawingIndicator = GObject.registerClass({
+    GTypeName: `${UUID}-DrawingIndicator`,
+},
 class DrawingIndicator extends SystemIndicator {
     _init(settings) {
         super._init();

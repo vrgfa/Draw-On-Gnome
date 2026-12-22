@@ -134,3 +134,35 @@
     icon-size: 0.85em; /* default 1.09 */
 }
 
+
+/* painting cursor and tool switcher */
+.draw-on-gnome-cursor-badge {
+    color: white;
+    background-color: rgba(27, 29, 33, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 6px;
+    padding: 3px;
+}
+
+.draw-on-gnome-tool-switcher {
+    background-color: rgba(27, 29, 33, 0.92);
+    border-radius: 14px;
+}
+
+.draw-on-gnome-tool-switcher-item {
+    color: white;
+    border-radius: 12px;
+}
+
+.draw-on-gnome-tool-switcher-item:selected {
+    background-color: -st-accent-color;
+    color: -st-accent-fg-color;
+}
+
+.draw-on-gnome-tool-switcher-label {
+    color: white;
+    background-color: rgba(27, 29, 33, 0.92);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-weight: bold;
+}

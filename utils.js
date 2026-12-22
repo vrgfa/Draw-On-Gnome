@@ -1,5 +1,8 @@
 export const UUID = 'draw-on-gnome@daveprowse.github.io';
-export const CURATED_UUID = UUID.replace(/@/gi, '_at_').replace(/[^a-z0-9+_-]/gi, '_');
+// The suffix makes the GObject type names new on every load: a type name can only be registered
+// once per process, so without it changed code could not be reloaded in a running GNOME Shell.
+export const CURATED_UUID = UUID.replace(/@/gi, '_at_').replace(/[^a-z0-9+_-]/gi, '_') +
+    `_${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 
 /**
  * Parse GNOME Shell version string to a comparable number

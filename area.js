@@ -53,6 +53,8 @@ import { CURATED_UUID as UUID, SHELL_MAJOR_VERSION } from './utils.js';
 import * as Elements from './elements.js'
 import { Image } from './files.js'
 import * as Menu from './menu.js'
+import { DrawingCursor } from './cursor.js'
+import { ToolSwitcher } from './toolswitcher.js'
 
 import Meta from 'gi://Meta';
 
@@ -213,6 +215,9 @@ export const DrawingArea = GObject.registerClass({
         this.dashedLine = false;
         this.fill = false;
 
+        this.drawingCursor = new DrawingCursor(this);
+        this.toolSwitcher = new ToolSwitcher(this, Tool, DisplayStrings);
+
         this.connect('notify::reactive', this._onReactiveChanged.bind(this));
         this.drawingSettingsChangedHandler = this._extension.drawingSettings.connect('changed', this._onDrawingSettingsChanged.bind(this));
         this._onDrawingSettingsChanged();
@@ -320,6 +325,12 @@ export const DrawingArea = GObject.registerClass({
     }
 
     _onDrawingSettingsChanged() {
+        this.toolSwitcher.setModifier(this._extension.drawingSettings.get_string('tool-switch-modifier'));
+        this.drawingCursor.configure(this._extension.drawingSettings.get_string('drawing-cursor'),
+            this._extension.drawingSettings.get_int('drawing-cursor-size'));
+        if (this.reactive)
+            this.initPointerCursor();
+
         this.palettes = this._extension.drawingSettings.get_value('palettes').deep_unpack();
         if (!this.colors) {
             if (this.palettes[0])
@@ -759,6 +770,12 @@ export const DrawingArea = GObject.registerClass({
         let controlPressed = event.has_control_modifier();
         let shiftPressed = event.has_shift_modifier();
 
+        // A click while the tool switcher is open selects the highlighted tool.
+        if (this.toolSwitcher.isOpen) {
+            this.toolSwitcher.commit();
+            return Clutter.EVENT_STOP;
+        }
+
         if (this.currentElement && this.currentElement.shape == Shape.TEXT && this.isWriting)
             // finish writing
             this._stopWriting();
@@ -809,6 +826,9 @@ export const DrawingArea = GObject.registerClass({
     // Laser Integration (pressed) - replaced old code
 
     _onStageKeyPressed(actor, event) {
+        if (this.toolSwitcher.handleKeyPress(event))
+            return Clutter.EVENT_STOP;
+
         if (event.get_key_symbol() == Clutter.KEY_Escape) {
             if (this.laserPointerActive) {
                 this.stopLaserPointer();
@@ -841,6 +861,8 @@ export const DrawingArea = GObject.registerClass({
     // Laser Integration (released)
 
     _onStageKeyReleased(actor, event) {
+        this.toolSwitcher.handleKeyRelease(event);
+
         if (event.get_key_symbol() == Clutter.KEY_space) {
             this.spaceKeyPressed = false;
         } else if (event.get_key_symbol() == Clutter.KEY_Alt_R) {
@@ -856,6 +878,9 @@ export const DrawingArea = GObject.registerClass({
     // End Laser Integration (released)
 
     _onKeyPressed(actor, event) {
+        if (this.toolSwitcher.handleKeyPress(event))
+            return Clutter.EVENT_STOP;
+
         if (event.get_key_symbol() == Clutter.KEY_Escape) {
             if (this.helper.visible) {
                 this.toggleHelp();
@@ -1397,8 +1422,24 @@ export const DrawingArea = GObject.registerClass({
     setPointerCursor(pointerCursorName) {
         if (!this.currentPointerCursorName || this.currentPointerCursorName != pointerCursorName) {
             this.currentPointerCursorName = pointerCursorName;
-            this.emit('pointer-cursor-changed', pointerCursorName);
         }
+        this._syncDrawingCursor();
+    }
+
+    // Show the painting cursor in place of the system one where it applies.
+    _syncDrawingCursor() {
+        let shownName = this.drawingCursor.sync(this.currentPointerCursorName) ? 'NONE' : this.currentPointerCursorName;
+        if (this._shownPointerCursorName != shownName) {
+            this._shownPointerCursorName = shownName;
+            this.emit('pointer-cursor-changed', shownName);
+        }
+    }
+
+    _onPointerMotion(actor, event) {
+        this.drawingCursor.moveTo(...event.get_coords());
+        let handled = this.toolSwitcher.handleMotion(event);
+        this._syncDrawingCursor();
+        return handled ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
     }
 
     //Modifying MOVE_OR_RESIZE_WINDOW, to MOVE, both now function. //check in future versions of GNOME.
@@ -1406,7 +1447,7 @@ export const DrawingArea = GObject.registerClass({
         // Laser cursor handling
         
         if (this.laserPointerActive) {
-            this.setPointerCursor('CROSSHAIR');
+            this.setPointerCursor('NONE');
             return;
         }
                 
@@ -1426,6 +1467,7 @@ export const DrawingArea = GObject.registerClass({
 
     initPointerCursor() {
         this.currentPointerCursorName = null;
+        this._shownPointerCursorName = null;
         this.updatePointerCursor();
     }
 
@@ -1622,11 +1664,17 @@ export const DrawingArea = GObject.registerClass({
         this.emit('show-osd', this._extension.FILES.ICONS.COLOR, String(this.currentColor), osdBackground, -1, false);
     }
 
+    getToolIcon(tool) {
+        return this._extension.FILES.ICONS[`TOOL_${Tool.getNameOf(tool)}`] || null;
+    }
+
     selectTool(tool) {
         if (this.isWriting)
             this._stopWriting();
+        if (tool != Shape.LASER && this.laserPointerActive && !this.laserKeyPressed)
+            this.stopLaserPointer();
         this.currentTool = tool;
-        this.emit('show-osd', this._extension.FILES.ICONS[`TOOL_${Tool.getNameOf(tool)}`] || null, DisplayStrings.Tool[tool], "", -1, false);
+        this.emit('show-osd', this.getToolIcon(tool), DisplayStrings.Tool[tool], "", -1, false);
         this.updatePointerCursor();
     }
     // Laser Control Methods
@@ -1891,6 +1939,9 @@ export const DrawingArea = GObject.registerClass({
             // GS 3.28-
             return;
 
+        // Every way out of the picker calls initPointerCursor().
+        this.setPointerCursor('DEFAULT');
+
         // Translators: It is displayed in an OSD notification to ask the user to start picking, so it should use the imperative mood.
         this.emit('show-osd', this._extension.FILES.ICONS.COLOR_PICKER, pgettext("osd-notification", "Pick a color"), "", -1, false);
 
@@ -2083,6 +2134,8 @@ export const DrawingArea = GObject.registerClass({
             }
             this.spaceKeyPressed = false;
             this.laserKeyPressed = false;
+            this.toolSwitcher.cancel();
+            this.drawingCursor.hide();
         }
     }
 
@@ -2128,6 +2181,8 @@ export const DrawingArea = GObject.registerClass({
             this.laserTrailTimeoutId = null;
         }
         this.laserLayer = null;
+        this.toolSwitcher.destroy();
+        this.drawingCursor.destroy();
         
         // Clean up rulers
         this.rulerLayer = null;
@@ -2148,6 +2203,9 @@ export const DrawingArea = GObject.registerClass({
         this.keyboardPopupMenuHandler = this.connect('popup-menu', this._onKeyboardPopupMenu.bind(this));
         this.scrollHandler = this.connect('scroll-event', this._onScroll.bind(this));
         
+        // Connected first, so that it can keep the motion from the tools.
+        this.pointerMotionHandler = this.connect('motion-event', this._onPointerMotion.bind(this));
+
         // Add dedicated motion handler for laser pointer
         this.laserMotionHandler = this.connect('motion-event', this._onLaserMotion.bind(this));
         
@@ -2170,6 +2228,10 @@ export const DrawingArea = GObject.registerClass({
         if (this.scrollHandler) {
             this.disconnect(this.scrollHandler);
             this.scrollHandler = null;
+        }
+        if (this.pointerMotionHandler) {
+            this.disconnect(this.pointerMotionHandler);
+            this.pointerMotionHandler = null;
         }
         // More laser motion handling
         if (this.laserMotionHandler) {

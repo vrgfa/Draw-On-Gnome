@@ -29,6 +29,41 @@
       <summary>Dash offset</summary>
       <description>The dash offset in pixels</description>
     </key>
+    <key type="s" name="drawing-cursor">
+      <choices>
+        <choice value="system"/>
+        <choice value="tool"/>
+        <choice value="pencil"/>
+        <choice value="pen"/>
+        <choice value="brush"/>
+        <choice value="marker"/>
+        <choice value="highlighter"/>
+        <choice value="crayon"/>
+      </choices>
+      <default>"tool"</default>
+      <summary>Drawing cursor</summary>
+      <description>The mouse cursor shown in drawing mode</description>
+    </key>
+    <key type="i" name="drawing-cursor-size">
+      <range min="24" max="128"/>
+      <default>40</default>
+      <summary>Drawing cursor size</summary>
+      <description>The size of the painting cursors in pixels</description>
+    </key>
+    <key type="s" name="tool-switch-modifier">
+      <choices>
+        <choice value="disabled"/>
+        <choice value="ctrl"/>
+        <choice value="shift"/>
+        <choice value="alt"/>
+        <choice value="ctrl-shift"/>
+        <choice value="ctrl-alt"/>
+        <choice value="shift-alt"/>
+      </choices>
+      <default>"ctrl"</default>
+      <summary>Switch tool with key + mouse move</summary>
+      <description>Hold the key, move the mouse to a tool and release the key to select it</description>
+    </key>
     <key type="s" name="grid-color">
       <default>"rgb(190,190,190)"</default>
       <summary>Grid overlay color</summary>

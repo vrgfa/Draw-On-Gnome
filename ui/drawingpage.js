@@ -81,6 +81,27 @@ const DrawingPage = GObject.registerClass({
         this.settings.connect('changed::palettes', this._updatePalettes.bind(this));
         this._updatePalettes();
   
+        /* Cursor and tool switching group */
+        let adw_groupCursor = Adw.PreferencesGroup.new();
+        adw_groupCursor.set_title(_("Mouse"));
+        adw_groupCursor.add(this._createChoiceRow('drawing-cursor', [
+            ['tool', _("Show the selected tool")], ['pencil', _("Pencil")], ['pen', _("Fountain pen")],
+            ['brush', _("Paintbrush")], ['marker', _("Marker")], ['highlighter', _("Highlighter")],
+            ['crayon', _("Crayon")], ['system', _("System cursor")],
+        ]));
+
+        let cursorSizeKey = this.schema.get_key('drawing-cursor-size');
+        let cursorSizeRow = Adw.SpinRow.new_with_range(24, 128, 4);
+        cursorSizeRow.set_title(cursorSizeKey.get_summary());
+        cursorSizeRow.set_subtitle(cursorSizeKey.get_description());
+        this.settings.bind('drawing-cursor-size', cursorSizeRow, 'value', 0);
+        adw_groupCursor.add(cursorSizeRow);
+
+        adw_groupCursor.add(this._createChoiceRow('tool-switch-modifier', [
+            ['ctrl', _("Ctrl")], ['shift', _("Shift")], ['alt', _("Alt")], ['ctrl-shift', _("Ctrl+Shift")],
+            ['ctrl-alt', _("Ctrl+Alt")], ['shift-alt', _("Shift+Alt")], ['disabled', _("Off")],
+        ]));
+
         /* Area Group */
         let adw_groupArea = Adw.PreferencesGroup.new()
         adw_groupArea.set_title(_("Area"));
@@ -230,9 +251,32 @@ const DrawingPage = GObject.registerClass({
         /* End of Tools Group */
 
         this.add(this.palettes_adw_group);
+        this.add(adw_groupCursor);
         this.add(adw_groupArea);
         this.add(adw_groupTools);
     };
+
+    // A drop-down for a string key; choices are [value, label] pairs.
+    _createChoiceRow(key, choices) {
+        let schemaKey = this.schema.get_key(key);
+        let row = new Adw.ComboRow({
+            title: schemaKey.get_summary(),
+            subtitle: schemaKey.get_description(),
+            model: Gtk.StringList.new(choices.map(([, label]) => label)),
+        });
+        let sync = () => {
+            row.selected = choices.findIndex(([value]) => value == this.settings.get_string(key));
+        };
+        sync();
+        row.connect('notify::selected', () => {
+            let choice = choices[row.selected];
+            if (choice && choice[0] != this.settings.get_string(key))
+                this.settings.set_string(key, choice[0]);
+        });
+        this.settings.connect(`changed::${key}`, sync);
+        return row;
+    }
+
      _updatePalettes() {
         this.palettes = this.settings.get_value('palettes').deep_unpack();
         /*TODO: I Should probably reutilize these widgets instead of just removing it */

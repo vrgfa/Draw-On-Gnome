@@ -247,12 +247,18 @@ export class AreaManager {
             'open-preferences': this.openPreferences.bind(this)
         };
         
+        // A shortcut that shares its modifier with the tool switcher must not open the switcher.
+        let withoutSwitcher = callback => (...args) => {
+            this.activeArea?.toolSwitcher.suppress();
+            return callback(...args);
+        };
+        
         for (let key in this.internalKeybindings1) {
             Main.wm.addKeybinding(key,
                                   this._extension.getSettings(this._extension.metadata['settings-schema'] + '.internal-shortcuts'),
                                   Meta.KeyBindingFlags.NONE,
                                   this._DRAWING_ACTION_MODE,
-                                  this.internalKeybindings1[key]);
+                                  withoutSwitcher(this.internalKeybindings1[key]));
         }
         
         for (let key in this.internalKeybindings2) {
@@ -260,7 +266,7 @@ export class AreaManager {
                                   this._extension.getSettings(this._extension.metadata['settings-schema'] + '.internal-shortcuts'),
                                   Meta.KeyBindingFlags.NONE,
                                   this._DRAWING_ACTION_MODE | this._WRITING_ACTION_MODE,
-                                  this.internalKeybindings2[key]);
+                                  withoutSwitcher(this.internalKeybindings2[key]));
         }
         
         for (let i = 1; i < 10; i++) {
@@ -269,7 +275,7 @@ export class AreaManager {
                                   this._extension.getSettings(this._extension.metadata['settings-schema'] + '.internal-shortcuts'),
                                   Meta.KeyBindingFlags.NONE,
                                   this._DRAWING_ACTION_MODE | this._WRITING_ACTION_MODE,
-                                  this.activeArea.selectColor.bind(this.activeArea, iCaptured - 1));
+                                  withoutSwitcher(this.activeArea.selectColor.bind(this.activeArea, iCaptured - 1)));
         }
     }
     
@@ -497,9 +503,12 @@ export class AreaManager {
     }
     
     setCursor(sourceActor_, cursorName) {
-        // Meta.Cursor and display.set_cursor() were removed in GNOME 50 (X11 removal)        
-        if (!Meta.Cursor)
-            return;                
+        // Meta.Cursor and display.set_cursor() were removed in GNOME 50 (X11 removal).
+        // The cursor is a property of the actor under the pointer instead.
+        if (!Meta.Cursor) {
+            this.activeArea?.set_cursor_type(Clutter.CursorType[cursorName] ?? Clutter.CursorType.DEFAULT);
+            return;
+        }
 
         // Map cursor names for GNOME 46/47 fallback compatibility
         let cursorMap = {
